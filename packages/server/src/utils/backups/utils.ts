@@ -77,6 +77,87 @@ export const getS3Credentials = (destination: Destination) => {
 	return rcloneFlags;
 };
 
+export const getFtpCredentials = (destination: Destination) => {
+	const { ftpHost, ftpPort, ftpUser, ftpPassword } = destination;
+	const rcloneFlags = [
+		`--ftp-host="${ftpHost}"`,
+		`--ftp-user="${ftpUser || ""}"`,
+		`--ftp-pass="$(rclone obscure '${ftpPassword || ""}')"`,
+	];
+	if (ftpPort) {
+		rcloneFlags.push(`--ftp-port="${ftpPort}"`);
+	}
+	return rcloneFlags;
+};
+
+export const getSftpCredentials = (destination: Destination) => {
+	const { ftpHost, ftpPort, ftpUser, ftpPassword, sftpKeyPath } = destination;
+	const rcloneFlags = [
+		`--sftp-host="${ftpHost}"`,
+		`--sftp-user="${ftpUser || ""}"`,
+	];
+	if (ftpPort) {
+		rcloneFlags.push(`--sftp-port="${ftpPort}"`);
+	}
+	if (sftpKeyPath) {
+		rcloneFlags.push(`--sftp-key-file="${sftpKeyPath}"`);
+	} else if (ftpPassword) {
+		rcloneFlags.push(`--sftp-pass="$(rclone obscure '${ftpPassword}')"`)
+	}
+	return rcloneFlags;
+};
+
+export const getGoogleDriveCredentials = (destination: Destination) => {
+	const {
+		googleDriveClientId,
+		googleDriveClientSecret,
+		googleDriveRefreshToken,
+	} = destination;
+	const rcloneFlags = [
+		`--drive-client-id="${googleDriveClientId || ""}"`,
+		`--drive-client-secret="${googleDriveClientSecret || ""}"`,
+		`--drive-token='{"access_token":"","token_type":"Bearer","refresh_token":"${googleDriveRefreshToken || ""}","expiry":"2000-01-01T00:00:00.000Z"}'`,
+	];
+	return rcloneFlags;
+};
+
+export const getRcloneFlags = (destination: Destination): string[] => {
+	const destType = destination.destinationType || "s3";
+	switch (destType) {
+		case "ftp":
+			return getFtpCredentials(destination);
+		case "sftp":
+			return getSftpCredentials(destination);
+		case "google-drive":
+			return getGoogleDriveCredentials(destination);
+		case "s3":
+		default:
+			return getS3Credentials(destination);
+	}
+};
+
+export const getRcloneRemotePath = (
+	destination: Destination,
+	subPath: string,
+): string => {
+	const destType = destination.destinationType || "s3";
+	switch (destType) {
+		case "ftp":
+			return `:ftp:${destination.ftpPath || "/"}${subPath}`;
+		case "sftp":
+			return `:sftp:${destination.ftpPath || "/"}${subPath}`;
+		case "google-drive": {
+			const folderId = destination.googleDriveFolderId;
+			return folderId
+				? `:drive:${folderId}/${subPath}`
+				: `:drive:${subPath}`;
+		}
+		case "s3":
+		default:
+			return `:s3:${destination.bucket}/${subPath}`;
+	}
+};
+
 export const getPostgresBackupCommand = (
 	database: string,
 	databaseUser: string,
@@ -255,16 +336,16 @@ export const getBackupCommand = (
 	}
 
 	echo "[$(date)] ✅ backup completed successfully" >> ${logPath};
-	echo "[$(date)] Starting upload to S3..." >> ${logPath};
+	echo "[$(date)] Starting upload to destination..." >> ${logPath};
 
 	# Run the upload command and capture the exit status
 	UPLOAD_OUTPUT=$(${backupCommand} | ${rcloneCommand} 2>&1 >/dev/null) || {
-		echo "[$(date)] ❌ Error: Upload to S3 failed" >> ${logPath};
+		echo "[$(date)] ❌ Error: Upload to destination failed" >> ${logPath};
 		echo "Error: $UPLOAD_OUTPUT" >> ${logPath};
 		exit 1;
 	}
 
-	echo "[$(date)] ✅ Upload to S3 completed successfully" >> ${logPath};
+	echo "[$(date)] ✅ Upload to destination completed successfully" >> ${logPath};
 	echo "Backup done ✅" >> ${logPath};
 	`;
 };

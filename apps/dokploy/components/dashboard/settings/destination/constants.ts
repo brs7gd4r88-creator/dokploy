@@ -131,3 +131,30 @@ export const S3_PROVIDERS: Array<{
 		name: "Any other S3 compatible provider",
 	},
 ];
+
+export const DESTINATION_TYPES: Array<{
+	key: string;
+	name: string;
+	description: string;
+}> = [
+	{
+		key: "s3",
+		name: "S3 Compatible",
+		description: "AWS S3, Cloudflare R2, MinIO, and other S3-compatible storage",
+	},
+	{
+		key: "ftp",
+		name: "FTP",
+		description: "File Transfer Protocol — plain FTP server",
+	},
+	{
+		key: "sftp",
+		name: "SFTP",
+		description: "SSH File Transfer Protocol — secure file transfer over SSH",
+	},
+	{
+		key: "google-drive",
+		name: "Google Drive",
+		description: "Google Drive cloud storage via OAuth2",
+	},
+];
